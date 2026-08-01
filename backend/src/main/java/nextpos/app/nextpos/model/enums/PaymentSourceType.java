@@ -5,5 +5,6 @@ public enum PaymentSourceType {
     PURCHASE,
     SALE_RETURN,
     PURCHASE_RETURN,
-    SUBSCRIPTION
+    SUBSCRIPTION,
+    ONBOARDING
 }

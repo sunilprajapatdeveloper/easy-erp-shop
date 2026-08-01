@@ -5,6 +5,7 @@ public enum OnboardingState {
     EMAIL_VERIFIED,
     PLAN_SELECTED,
     PAYMENT_PENDING,
+    PAYMENT_COMPLETED,
     TENANT_BOOTSTRAPPING,
     EXPIRED,
     REVOKED,

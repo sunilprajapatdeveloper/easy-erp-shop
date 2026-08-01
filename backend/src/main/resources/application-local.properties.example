@@ -27,6 +27,7 @@ kafka.consumer-groups.verification=verification-group
 # Import/Export Topics
 kafka.topics.import-job=import-job
 kafka.topics.export-job=export-job
+kafka.topics.domain-events=domain-events
 kafka.consumer-groups.import=import-group
 kafka.consumer-groups.export=export-group
 
@@ -59,6 +60,9 @@ spring.mail.properties.mail.smtp.starttls.required=true
 razorpay.key=YOUR_RAZORPAY_KEY
 razorpay.secret=YOUR_RAZORPAY_SECRET
 razorpay.webhook-secret=YOUR_RAZORPAY_WEBHOOK_SECRET
+razorpay.enable-webhook=false
+razorpay.enabled=false
+razorpay.allow-sandbox-in-production=false
 
 # INIT / ADMIN DATABASE
 init.datasource.url=${INIT_DATASOURCE_URL:jdbc:postgresql://localhost:5432/postgres}

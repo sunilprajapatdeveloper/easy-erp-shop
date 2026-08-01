@@ -9,6 +9,9 @@ import nextpos.app.nextpos.model.dto.response.OnboardingStatusResponse;
 import nextpos.app.nextpos.service.interf.OnboardingService;
 import nextpos.app.nextpos.service.interf.OnboardingPlanService;
 import nextpos.app.nextpos.model.dto.request.SelectOnboardingPlanRequest;
+import nextpos.app.nextpos.model.dto.request.InitiateOnboardingPaymentRequest;
+import nextpos.app.nextpos.model.dto.response.OnboardingPaymentIntentResponse;
+import nextpos.app.nextpos.service.interf.OnboardingPaymentService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +25,7 @@ import java.util.UUID;
 public class OnboardingController {
     private final OnboardingService onboardingService;
     private final OnboardingPlanService onboardingPlanService;
+    private final OnboardingPaymentService onboardingPaymentService;
 
     @PostMapping("/sessions")
     public ResponseEntity<OnboardingStatusResponse> begin(@Valid @RequestBody BeginOnboardingRequest request) {
@@ -81,5 +85,13 @@ public class OnboardingController {
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody SelectOnboardingPlanRequest request) {
         return onboardingPlanService.select(sessionId, idempotencyKey, request);
+    }
+
+    @PostMapping("/sessions/{sessionId}/payment")
+    @PreAuthorize("isAuthenticated()")
+    public OnboardingPaymentIntentResponse initiatePayment(@PathVariable UUID sessionId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody InitiateOnboardingPaymentRequest request) {
+        return onboardingPaymentService.initiate(sessionId, idempotencyKey, request.getExpectedVersion());
     }
 }

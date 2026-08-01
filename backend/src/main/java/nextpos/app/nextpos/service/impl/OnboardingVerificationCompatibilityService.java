@@ -83,7 +83,7 @@ public class OnboardingVerificationCompatibilityService {
         return switch (state) {
             case PENDING_VERIFICATION -> VerificationStatus.PENDING;
             case EMAIL_VERIFIED -> VerificationStatus.VERIFIED;
-            case PLAN_SELECTED, PAYMENT_PENDING, TENANT_BOOTSTRAPPING -> VerificationStatus.VERIFIED;
+            case PLAN_SELECTED, PAYMENT_PENDING, PAYMENT_COMPLETED, TENANT_BOOTSTRAPPING -> VerificationStatus.VERIFIED;
             case EXPIRED -> VerificationStatus.EXPIRED;
             case REVOKED -> VerificationStatus.REVOKED;
             case LOCKED -> VerificationStatus.LOCKED;

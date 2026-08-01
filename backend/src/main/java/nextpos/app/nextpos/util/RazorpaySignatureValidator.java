@@ -7,7 +7,9 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import java.util.Base64;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 @Component
 @RequiredArgsConstructor
@@ -20,12 +22,9 @@ public class RazorpaySignatureValidator {
 
     public boolean isValidSignature(String payload, String actualSignature) {
         try {
-            String expectedSignature = calculateHMAC(payload, razorpayConfig.getSecret());
-            boolean match = expectedSignature.equals(actualSignature);
-            if (!match) {
-                log.warn("Signature mismatch. Expected: {}, Actual: {}", expectedSignature, actualSignature);
-            }
-            return match;
+            String expectedSignature = calculateHMAC(payload, razorpayConfig.getWebhookSecret());
+            return MessageDigest.isEqual(expectedSignature.getBytes(StandardCharsets.US_ASCII),
+                    actualSignature.getBytes(StandardCharsets.US_ASCII));
         } catch (Exception e) {
             log.error("Exception occurred during Razorpay signature validation", e);
             return false;
@@ -36,7 +35,18 @@ public class RazorpaySignatureValidator {
         SecretKeySpec secretKeySpec = new SecretKeySpec(secret.getBytes(), HMAC_SHA256);
         Mac mac = Mac.getInstance(HMAC_SHA256);
         mac.init(secretKeySpec);
-        byte[] rawHmac = mac.doFinal(data.getBytes());
-        return new String(Base64.getEncoder().encode(rawHmac));
+        byte[] rawHmac = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(rawHmac);
+    }
+
+    public boolean isValidPaymentSignature(String orderId, String paymentId, String signature) {
+        try {
+            String expected = calculateHMAC(orderId + "|" + paymentId, razorpayConfig.getSecret());
+            return MessageDigest.isEqual(expected.getBytes(StandardCharsets.US_ASCII),
+                    signature.getBytes(StandardCharsets.US_ASCII));
+        } catch (Exception e) {
+            log.warn("Payment signature validation failed");
+            return false;
+        }
     }
 }

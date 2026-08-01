@@ -24,4 +24,5 @@ public class OnboardingStatusResponse {
     Long retryAfterSeconds;
     String onboardingContext;
     EntitlementIntentResponse entitlementIntent;
+    OnboardingPaymentIntentResponse paymentIntent;
 }

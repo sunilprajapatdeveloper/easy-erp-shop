@@ -42,6 +42,7 @@ public class OnboardingServiceImpl implements OnboardingService {
 
     private final OnboardingSessionRepository sessionRepository;
     private final OnboardingEntitlementIntentRepository entitlementIntentRepository;
+    private final nextpos.app.nextpos.repository.OnboardingPaymentIntentRepository paymentIntentRepository;
     private final EmailVerificationRepository verificationRepository;
     private final VerificationQueuePublisher queuePublisher;
     private final TokenGenerator tokenGenerator;
@@ -268,12 +269,19 @@ public class OnboardingServiceImpl implements OnboardingService {
     }
 
     private OnboardingStatusResponse response(OnboardingSession session, String context, Long retryAfter) {
+        var paymentEntity = paymentIntentRepository
+                .findFirstByOnboardingSessionPublicIdOrderByCreatedAtDesc(session.getPublicId());
         List<String> actions = switch (session.getState()) {
             case PENDING_VERIFICATION -> List.of("REQUEST_VERIFICATION", "VALIDATE_VERIFICATION", "REVOKE");
             case EMAIL_VERIFIED -> List.of("CREATE_COMPANY", "RESUME", "REVOKE");
             case PLAN_SELECTED -> List.of("RESUME");
-            case PAYMENT_PENDING -> List.of("RESELECT_PLAN", "START_PAYMENT", "RESUME");
-            case TENANT_BOOTSTRAPPING -> List.of("RESELECT_PLAN", "START_TENANT_BOOTSTRAP", "RESUME");
+            case PAYMENT_PENDING -> paymentEntity.isPresent()
+                    ? List.of("RETRY_PAYMENT", "RESUME")
+                    : List.of("RESELECT_PLAN", "START_PAYMENT", "RESUME");
+            case PAYMENT_COMPLETED -> List.of("START_TENANT_BOOTSTRAP", "RESUME");
+            case TENANT_BOOTSTRAPPING -> paymentEntity.isPresent()
+                    ? List.of("START_TENANT_BOOTSTRAP", "RESUME")
+                    : List.of("RESELECT_PLAN", "START_TENANT_BOOTSTRAP", "RESUME");
             default -> List.of();
         };
         String next = switch (session.getState()) {
@@ -281,6 +289,7 @@ public class OnboardingServiceImpl implements OnboardingService {
             case EMAIL_VERIFIED -> session.getCompanyId() == null ? "CREATE_COMPANY" : "CREATE_ADMIN";
             case PLAN_SELECTED -> "COMMERCIAL_DECISION";
             case PAYMENT_PENDING -> "PAYMENT";
+            case PAYMENT_COMPLETED -> "TENANT_BOOTSTRAP";
             case TENANT_BOOTSTRAPPING -> "TENANT_BOOTSTRAP";
             default -> null;
         };
@@ -288,6 +297,10 @@ public class OnboardingServiceImpl implements OnboardingService {
                 .findByOnboardingSessionPublicIdAndStatus(session.getPublicId(),
                         nextpos.app.nextpos.model.enums.EntitlementIntentStatus.ACTIVE)
                 .map(nextpos.app.nextpos.model.dto.response.EntitlementIntentResponse::from)
+                .orElse(null);
+        var payment = paymentEntity
+                .map(value -> nextpos.app.nextpos.model.dto.response.OnboardingPaymentIntentResponse.from(value,
+                        null))
                 .orElse(null);
         return OnboardingStatusResponse.builder()
                 .sessionId(session.getPublicId())
@@ -302,6 +315,7 @@ public class OnboardingServiceImpl implements OnboardingService {
                 .retryAfterSeconds(retryAfter)
                 .onboardingContext(context)
                 .entitlementIntent(entitlement)
+                .paymentIntent(payment)
                 .build();
     }
 

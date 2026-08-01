@@ -42,6 +42,7 @@ public class OnboardingPlanServiceImpl implements OnboardingPlanService {
     private final OnboardingEntitlementIntentRepository intentRepository;
     private final SubscriptionPlanRepository planRepository;
     private final CompanySubscriptionRepository companySubscriptionRepository;
+    private final nextpos.app.nextpos.repository.OnboardingPaymentIntentRepository paymentIntentRepository;
 
     @Override
     @Transactional(noRollbackFor = OnboardingException.class)
@@ -70,6 +71,10 @@ public class OnboardingPlanServiceImpl implements OnboardingPlanService {
         if (!SELECTABLE_STATES.contains(session.getState())) {
             throw error(HttpStatus.CONFLICT, "ILLEGAL_ONBOARDING_TRANSITION",
                     "Plan selection is not allowed in the current state", session);
+        }
+        if (paymentIntentRepository.existsByOnboardingSessionPublicId(sessionId)) {
+            throw error(HttpStatus.CONFLICT, "PLAN_CHANGE_AFTER_PAYMENT_INITIATION",
+                    "Plan cannot be changed after payment initiation", session);
         }
 
         SubscriptionPlan plan = planRepository.findById(request.getPlanId())

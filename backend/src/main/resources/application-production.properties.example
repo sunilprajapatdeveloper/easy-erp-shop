@@ -38,6 +38,7 @@ kafka.consumer-groups.verification=${KAFKA_CONSUMER_GROUP_VERIFICATION:verificat
 # Import/Export Topics
 kafka.topics.import-job=${KAFKA_TOPIC_IMPORT_JOB:import-job}
 kafka.topics.export-job=${KAFKA_TOPIC_EXPORT_JOB:export-job}
+kafka.topics.domain-events=${KAFKA_TOPIC_DOMAIN_EVENTS:domain-events}
 kafka.consumer-groups.import=${KAFKA_CONSUMER_GROUP_IMPORT:import-group}
 kafka.consumer-groups.export=${KAFKA_CONSUMER_GROUP_EXPORT:export-group}
 
@@ -58,6 +59,9 @@ spring.mail.properties.mail.smtp.starttls.enable=true
 razorpay.key=${RAZORPAY_KEY:YOUR_RAZORPAY_KEY}
 razorpay.secret=${RAZORPAY_SECRET:YOUR_RAZORPAY_SECRET}
 razorpay.webhook-secret=${RAZORPAY_WEBHOOK_SECRET:YOUR_RAZORPAY_WEBHOOK_SECRET}
+razorpay.enable-webhook=${RAZORPAY_ENABLE_WEBHOOK:false}
+razorpay.enabled=${RAZORPAY_ENABLED:false}
+razorpay.allow-sandbox-in-production=${RAZORPAY_ALLOW_SANDBOX_IN_PRODUCTION:false}
 
 # STORAGE
 storage.active=LOCAL
