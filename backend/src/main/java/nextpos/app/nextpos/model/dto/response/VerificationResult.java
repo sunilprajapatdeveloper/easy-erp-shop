@@ -14,4 +14,6 @@ public class VerificationResult {
     private String referenceId;
     private String referenceType;
     private String message;
+    private String onboardingContext;
+    private Long onboardingVersion;
 }

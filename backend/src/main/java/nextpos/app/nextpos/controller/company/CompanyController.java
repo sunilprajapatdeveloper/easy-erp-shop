@@ -4,7 +4,7 @@ import nextpos.app.nextpos.model.dto.request.CreateRequest.CreateCompanyRequest;
 import nextpos.app.nextpos.model.dto.request.UpdateRequest.UpdateCompanyRequest;
 import nextpos.app.nextpos.model.dto.response.CompanyResponse;
 import nextpos.app.nextpos.service.interf.CompanyService;
-import nextpos.app.nextpos.security.onboarding.OnboardingTokenService;
+import nextpos.app.nextpos.service.impl.OnboardingCompanyRegistrationService;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,11 +17,12 @@ import org.springframework.web.bind.annotation.*;
 public class CompanyController {
 
     private final CompanyService companyService;
-    private final OnboardingTokenService onboardingTokenService;
+    private final OnboardingCompanyRegistrationService onboardingCompanyRegistrationService;
 
-    public CompanyController(CompanyService companyService, OnboardingTokenService onboardingTokenService) {
+    public CompanyController(CompanyService companyService,
+            OnboardingCompanyRegistrationService onboardingCompanyRegistrationService) {
         this.companyService = companyService;
-        this.onboardingTokenService = onboardingTokenService;
+        this.onboardingCompanyRegistrationService = onboardingCompanyRegistrationService;
     }
 
     /**
@@ -29,9 +30,9 @@ public class CompanyController {
      */
     @PostMapping
     public ResponseEntity<CompanyResponse> createCompany(
-            @RequestBody @Validated CreateCompanyRequest request) {
-        CompanyResponse response = companyService.createCompany(request);
-        response.setOnboardingToken(onboardingTokenService.issue(response.getId(), response.getEmail()));
+            @RequestBody @Validated CreateCompanyRequest request,
+            @RequestHeader("X-Onboarding-Token") String onboardingToken) {
+        CompanyResponse response = onboardingCompanyRegistrationService.create(request, onboardingToken);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

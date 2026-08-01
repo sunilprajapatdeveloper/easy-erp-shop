@@ -29,7 +29,12 @@ public class CompanyCurrencyController {
                 && !"anonymousUser".equals(SecurityContextHolder.getContext().getAuthentication().getPrincipal())) {
             return UserContext.getCurrentCompanyId();
         }
-        return onboardingTokenService.verify(onboardingToken).companyId();
+        Long companyId = onboardingTokenService.verify(onboardingToken).companyId();
+        if (companyId == null) {
+            throw new org.springframework.security.authentication.BadCredentialsException(
+                    "Onboarding company has not been created");
+        }
+        return companyId;
     }
 
     /**

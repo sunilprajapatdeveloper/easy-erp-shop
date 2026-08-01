@@ -15,10 +15,32 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.Collections;
+import org.slf4j.MDC;
+import nextpos.app.nextpos.config.CorrelationIdFilter;
+import nextpos.app.nextpos.model.enums.OnboardingState;
 
 @ControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(OnboardingException.class)
+    public ResponseEntity<OnboardingErrorResponse> handleOnboardingException(OnboardingException ex) {
+        log.warn("Onboarding request rejected code={} state={}", ex.getCode(), ex.getCurrentState());
+        OnboardingErrorResponse response = OnboardingErrorResponse.builder()
+                .status(ex.getStatus().value())
+                .code(ex.getCode())
+                .message(ex.getMessage())
+                .fieldErrors(Collections.emptyMap())
+                .correlationId(MDC.get(CorrelationIdFilter.MDC_KEY))
+                .retryable(ex.isRetryable())
+                .retryAfterSeconds(ex.getRetryAfterSeconds())
+                .currentState(ex.getCurrentState())
+                .currentVersion(ex.getCurrentVersion())
+                .build();
+        return ResponseEntity.status(ex.getStatus()).body(response);
+    }
 
     /**
      * Handles custom business logic exceptions.
@@ -93,5 +115,19 @@ public class GlobalExceptionHandler {
     public static class ErrorResponse {
         private int status;
         private String error;
+    }
+
+    @Data
+    @Builder
+    public static class OnboardingErrorResponse {
+        private int status;
+        private String code;
+        private String message;
+        private Map<String, String> fieldErrors;
+        private String correlationId;
+        private boolean retryable;
+        private Long retryAfterSeconds;
+        private OnboardingState currentState;
+        private Long currentVersion;
     }
 }

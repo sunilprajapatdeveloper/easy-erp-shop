@@ -14,6 +14,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface OnboardingSessionRepository extends JpaRepository<OnboardingSession, Long> {
+    @Query(value = "select pg_advisory_xact_lock(hashtextextended(:lockKey, 0))", nativeQuery = true)
+    void acquireRegistrationLock(@Param("lockKey") String lockKey);
+
     Optional<OnboardingSession> findByPublicId(UUID publicId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

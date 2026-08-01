@@ -72,6 +72,9 @@ public class UserController {
         if (!context.email().equalsIgnoreCase(request.getEmail())) {
             throw new BadCredentialsException("Onboarding context does not match registration email");
         }
+        if (context.companyId() == null) {
+            throw new BadCredentialsException("Onboarding company has not been created");
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(userService.signup(request, context.companyId()));
     }
 

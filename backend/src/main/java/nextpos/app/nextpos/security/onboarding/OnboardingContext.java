@@ -1,4 +1,14 @@
 package nextpos.app.nextpos.security.onboarding;
 
-public record OnboardingContext(Long companyId, String email) {
+import nextpos.app.nextpos.model.enums.VerificationType;
+
+import java.util.UUID;
+
+public record OnboardingContext(
+        UUID sessionId,
+        String email,
+        VerificationType purpose,
+        UUID nonce,
+        Integer tokenVersion,
+        Long companyId) {
 }
