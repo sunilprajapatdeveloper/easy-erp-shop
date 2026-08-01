@@ -1,5 +1,5 @@
 import api from "./api";
-import type { OnboardingStatus } from "@/types/onboarding";
+import type { OnboardingStatus, OnboardingPaymentIntent } from "@/types/onboarding";
 import type { BillingCycle } from "@/enums/BillingCycle";
 
 export interface SelectOnboardingPlanRequest {
@@ -22,3 +22,10 @@ export const selectOnboardingPlan = (
 ) => api.post<OnboardingStatus>(`/onboarding/sessions/${sessionId}/plan`, request, {
   headers: { "Idempotency-Key": idempotencyKey },
 });
+
+export const initiateOnboardingPayment = (
+  sessionId: string,
+  idempotencyKey: string,
+  expectedVersion: number,
+) => api.post<OnboardingPaymentIntent>(`/onboarding/sessions/${sessionId}/payment`,
+  { expectedVersion }, { headers: { "Idempotency-Key": idempotencyKey } });

@@ -69,6 +69,21 @@ export interface OnboardingStatus {
   nextRequiredAction?: string;
   allowedActions: string[];
   entitlementIntent?: PlanData;
+  paymentIntent?: OnboardingPaymentIntent;
+}
+
+export interface OnboardingPaymentIntent {
+  paymentIntentId: string;
+  state: string;
+  provider: string;
+  providerOrderId?: string;
+  checkoutKey?: string;
+  amount: number;
+  currency: string;
+  expiresAt: string;
+  attemptNumber: number;
+  failureCode?: string;
+  nextRequiredAction: string;
 }
 
 export interface PaymentInfo {

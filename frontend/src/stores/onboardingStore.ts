@@ -33,6 +33,8 @@ export const useOnboardingStore = defineStore("onboarding", () => {
   const nextRequiredAction = ref<string | null>(null);
   const planIntentSignature = ref<string | null>(null);
   const planIdempotencyKey = ref<string | null>(null);
+  const paymentIntent = ref<import("@/types/onboarding").OnboardingPaymentIntent | null>(null);
+  const paymentIdempotencyKey = ref<string | null>(null);
   const userData = ref<UserData | null>(null);
   const companyData = ref<CompanyData | null>(null);
   const planData = ref<PlanData | null>(null);
@@ -86,6 +88,7 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     onboardingVersion.value = status.version;
     nextRequiredAction.value = status.nextRequiredAction || null;
     planData.value = status.entitlementIntent || null;
+    paymentIntent.value = status.paymentIntent || null;
     if (status.entitlementIntent) markStepComplete(4);
   };
 
@@ -96,6 +99,14 @@ export const useOnboardingStore = defineStore("onboarding", () => {
       planIdempotencyKey.value = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
     }
     return planIdempotencyKey.value as string;
+  };
+
+  const paymentKeyForCurrentIntent = () => {
+    if (!paymentIdempotencyKey.value) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      paymentIdempotencyKey.value = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    }
+    return paymentIdempotencyKey.value;
   };
 
   const setPaymentInfo = (data: PaymentInfo) => {
@@ -209,6 +220,8 @@ export const useOnboardingStore = defineStore("onboarding", () => {
       userData: userData.value,
       companyData: companyData.value,
       planData: planData.value,
+      paymentIntent: paymentIntent.value,
+      paymentIdempotencyKey: paymentIdempotencyKey.value,
       paymentInfo: paymentInfo.value,
       warehouseData: warehouseData.value,
       configData: configData.value,
@@ -233,6 +246,8 @@ export const useOnboardingStore = defineStore("onboarding", () => {
       userData.value = data.userData || null;
       companyData.value = data.companyData || null;
       planData.value = data.planData || null;
+      paymentIntent.value = data.paymentIntent || null;
+      paymentIdempotencyKey.value = data.paymentIdempotencyKey || null;
       paymentInfo.value = data.paymentInfo || null;
       warehouseData.value = data.warehouseData || null;
       configData.value = data.configData || null;
@@ -257,6 +272,8 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     userData.value = null;
     companyData.value = null;
     planData.value = null;
+    paymentIntent.value = null;
+    paymentIdempotencyKey.value = null;
     paymentInfo.value = null;
     warehouseData.value = null;
     configData.value = null;
@@ -296,6 +313,7 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     userData,
     companyData,
     planData,
+    paymentIntent,
     paymentInfo,
     warehouseData,
     configData,
@@ -320,6 +338,7 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     setPlanData,
     applyAuthoritativeStatus,
     idempotencyKeyFor,
+    paymentKeyForCurrentIntent,
     setPaymentInfo,
     setWarehouseData,
     setPosSettingsData,

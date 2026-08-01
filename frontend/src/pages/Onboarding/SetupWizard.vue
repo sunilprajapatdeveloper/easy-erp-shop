@@ -22,6 +22,10 @@
             <PlansStep ref="plansRef" @selected="handlePlanSelected" />
         </div>
 
+        <div v-else-if="currentStep === 5 && paymentRequired">
+            <CheckoutStep @validated="handlePaymentValidated" />
+        </div>
+
         <div v-else class="onboarding-pending">
             Your plan decision has been saved. The next onboarding stage is not enabled in this release.
         </div>
@@ -36,6 +40,7 @@ import EmailVerification from './EmailVerification.vue'
 import SignupStep from './SignupStep.vue'
 import CompanySetupStep from './CompanySetup.vue'
 import PlansStep from './PlansPage.vue'
+import CheckoutStep from './CheckoutStep.vue'
 
 export default defineComponent({
     name: 'SetupWizard',
@@ -45,6 +50,7 @@ export default defineComponent({
         SignupStep,
         CompanySetupStep,
         PlansStep,
+        CheckoutStep,
     },
     setup() {
         const onboardingStore = useOnboardingStore()
@@ -61,6 +67,8 @@ export default defineComponent({
         const companyValidated = ref(false)
         const signupValidated = ref(false)
         const planSelected = ref(false)
+        const paymentValidated = ref(false)
+        const paymentRequired = computed(() => onboardingStore.isPaymentRequired)
 
         // Dynamic steps (new order)
         const steps = computed(() => {
@@ -70,6 +78,7 @@ export default defineComponent({
                 { title: 'Create Account', description: 'Setup your personal credentials' },
                 { title: 'Choose Plan', description: 'Select your subscription plan' },
             ]
+            if (paymentRequired.value) baseSteps.push({ title: 'Payment', description: 'Complete secure provider checkout' })
             return baseSteps
         })
 
@@ -81,6 +90,7 @@ export default defineComponent({
             if (step === 2) return companyValidated.value
             if (step === 3) return signupValidated.value
             if (step === 4) return planSelected.value
+            if (step === 5 && paymentRequired.value) return false
             return false
         })
 
@@ -117,6 +127,10 @@ export default defineComponent({
             planSelected.value = isValid
         }
 
+        const handlePaymentValidated = (isValid: boolean) => {
+            paymentValidated.value = isValid
+        }
+
         // Navigation
         const handleContinue = async () => {
             // Step 2: save company
@@ -139,8 +153,8 @@ export default defineComponent({
                 }
             }
 
-            if (currentStep.value === 4 && planSelected.value) {
-                // Payment and tenant bootstrap are deliberately deferred to later slices.
+            if (currentStep.value === 4 && planSelected.value && !paymentRequired.value) {
+                // Tenant bootstrap is deliberately deferred to a later slice.
                 return
             }
 
@@ -173,6 +187,7 @@ export default defineComponent({
             if (onboardingStore.planData) {
                 planSelected.value = true
             }
+            paymentValidated.value = onboardingStore.paymentIntent?.state === 'PAYMENT_COMPLETED'
         })
 
         watch(currentStep, (step) => {
@@ -196,6 +211,8 @@ export default defineComponent({
             handleSignupValidated,
             handleUserCreated,
             handlePlanSelected,
+            handlePaymentValidated,
+            paymentRequired,
             handleContinue,
             handleBack,
             handleSkip,
