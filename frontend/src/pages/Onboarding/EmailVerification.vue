@@ -344,6 +344,10 @@ export default defineComponent({
                         throw new Error('Verified onboarding context was not returned')
                     }
                     onboardingStore.setOnboardingToken(result.onboardingContext)
+                    if (!result.referenceId) {
+                        throw new Error('Verified onboarding session was not returned')
+                    }
+                    onboardingStore.setOnboardingSession(result.referenceId, result.onboardingVersion)
                     onboardingStore.markEmailVerified()
                     verificationComplete.value = true
                     emit('validated', true)

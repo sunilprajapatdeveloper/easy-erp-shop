@@ -28,6 +28,11 @@ export const useOnboardingStore = defineStore("onboarding", () => {
   const userId = ref<number | null>(null);
   const companyId = ref<number | null>(null);
   const onboardingToken = ref<string | null>(null);
+  const sessionId = ref<string | null>(null);
+  const onboardingVersion = ref<number | null>(null);
+  const nextRequiredAction = ref<string | null>(null);
+  const planIntentSignature = ref<string | null>(null);
+  const planIdempotencyKey = ref<string | null>(null);
   const userData = ref<UserData | null>(null);
   const companyData = ref<CompanyData | null>(null);
   const planData = ref<PlanData | null>(null);
@@ -45,7 +50,7 @@ export const useOnboardingStore = defineStore("onboarding", () => {
   const getEmail = computed(() => emailData.value.email);
   const isEmailVerified = computed(() => emailData.value.verified);
   const isPaymentRequired = computed(() => {
-    return planData.value ? !planData.value.isTrial : false;
+    return planData.value?.paymentRequired ?? false;
   });
 
   const posStepNumber = computed(() => (isPaymentRequired.value ? 7 : 6));
@@ -55,6 +60,10 @@ export const useOnboardingStore = defineStore("onboarding", () => {
   const setUserId = (id: number) => (userId.value = id);
   const setCompanyId = (id: number) => (companyId.value = id);
   const setOnboardingToken = (token: string) => (onboardingToken.value = token);
+  const setOnboardingSession = (id: string, version?: number) => {
+    sessionId.value = id;
+    if (version !== undefined) onboardingVersion.value = version;
+  };
 
   const setUserData = (data: UserData) => {
     userData.value = data;
@@ -68,8 +77,25 @@ export const useOnboardingStore = defineStore("onboarding", () => {
 
   const setPlanData = (data: PlanData) => {
     planData.value = data;
-    if (data.isTrial) paymentInfo.value = null;
+    if (!data.paymentRequired) paymentInfo.value = null;
     markStepComplete(4);
+  };
+
+  const applyAuthoritativeStatus = (status: import("@/types/onboarding").OnboardingStatus) => {
+    sessionId.value = status.sessionId;
+    onboardingVersion.value = status.version;
+    nextRequiredAction.value = status.nextRequiredAction || null;
+    planData.value = status.entitlementIntent || null;
+    if (status.entitlementIntent) markStepComplete(4);
+  };
+
+  const idempotencyKeyFor = (signature: string) => {
+    if (planIntentSignature.value !== signature || !planIdempotencyKey.value) {
+      planIntentSignature.value = signature;
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      planIdempotencyKey.value = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    }
+    return planIdempotencyKey.value as string;
   };
 
   const setPaymentInfo = (data: PaymentInfo) => {
@@ -131,20 +157,6 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     markStepComplete(warehouseStepNumber.value);
   };
 
-  const setDefaultPlan = () => {
-    planData.value = {
-      subscriptionPlanId: 1,
-      billingCycle: "monthly",
-      price: 0,
-      isTrial: true,
-      trialEndDate: new Date(
-        Date.now() + 14 * 24 * 60 * 60 * 1000,
-      ).toISOString(),
-    };
-    paymentInfo.value = null;
-    markStepComplete(4);
-  };
-
   const setDefaultConfiguration = () => {
     configData.value = {
       posSettings: {
@@ -191,6 +203,9 @@ export const useOnboardingStore = defineStore("onboarding", () => {
       userId: userId.value,
       companyId: companyId.value,
       onboardingToken: onboardingToken.value,
+      sessionId: sessionId.value,
+      onboardingVersion: onboardingVersion.value,
+      nextRequiredAction: nextRequiredAction.value,
       userData: userData.value,
       companyData: companyData.value,
       planData: planData.value,
@@ -212,6 +227,9 @@ export const useOnboardingStore = defineStore("onboarding", () => {
       userId.value = data.userId || null;
       companyId.value = data.companyId || null;
       onboardingToken.value = data.onboardingToken || null;
+      sessionId.value = data.sessionId || null;
+      onboardingVersion.value = data.onboardingVersion ?? null;
+      nextRequiredAction.value = data.nextRequiredAction || null;
       userData.value = data.userData || null;
       companyData.value = data.companyData || null;
       planData.value = data.planData || null;
@@ -231,6 +249,11 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     userId.value = null;
     companyId.value = null;
     onboardingToken.value = null;
+    sessionId.value = null;
+    onboardingVersion.value = null;
+    nextRequiredAction.value = null;
+    planIntentSignature.value = null;
+    planIdempotencyKey.value = null;
     userData.value = null;
     companyData.value = null;
     planData.value = null;
@@ -267,6 +290,9 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     userId,
     companyId,
     onboardingToken,
+    sessionId,
+    onboardingVersion,
+    nextRequiredAction,
     userData,
     companyData,
     planData,
@@ -288,9 +314,12 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     setUserId,
     setCompanyId,
     setOnboardingToken,
+    setOnboardingSession,
     setUserData,
     setCompanyData,
     setPlanData,
+    applyAuthoritativeStatus,
+    idempotencyKeyFor,
     setPaymentInfo,
     setWarehouseData,
     setPosSettingsData,
@@ -298,7 +327,6 @@ export const useOnboardingStore = defineStore("onboarding", () => {
     setCurrentStep,
     markStepComplete,
     setDefaultWarehouse,
-    setDefaultPlan,
     setDefaultConfiguration,
     saveProgress,
     loadProgress,

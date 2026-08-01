@@ -44,11 +44,31 @@ export interface CompanyData {
 }
 
 export interface PlanData {
+  intentId: string;
   subscriptionPlanId: number;
-  billingCycle: 'monthly' | 'annual';
-  price: number;
-  isTrial: boolean;
-  trialEndDate?: string;
+  planVersion: number;
+  billingCycle: string;
+  currency: string;
+  listPrice: number;
+  discountAmount: number;
+  taxAmount: number;
+  amountDueNow: number;
+  recurringAmount: number;
+  trialGranted: boolean;
+  trialDays: number;
+  trialStartAt?: string;
+  trialEndAt?: string;
+  paymentRequired: boolean;
+  decidedAt: string;
+}
+
+export interface OnboardingStatus {
+  sessionId: string;
+  state: string;
+  version: number;
+  nextRequiredAction?: string;
+  allowedActions: string[];
+  entitlementIntent?: PlanData;
 }
 
 export interface PaymentInfo {

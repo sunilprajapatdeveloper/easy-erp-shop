@@ -27,6 +27,9 @@ export interface SubscriptionPlan {
   updatedAt: string;
 
   version: number;
+  publiclyAvailableForOnboarding: boolean;
+  availableFrom?: string;
+  availableUntil?: string;
 }
 
 /** Request payloads for creating/updating subscription plans */

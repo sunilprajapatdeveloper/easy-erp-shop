@@ -11,14 +11,13 @@
                     <button class="toggle-option" :class="{ active: billingPeriod === 'annual' }"
                         @click="billingPeriod = 'annual'">
                         Annual
-                        <span class="discount-badge">Save 20%</span>
                     </button>
                 </div>
             </div>
         </div>
 
         <!-- Loading / Error States -->
-        <div v-if="planStore.loading" class="loading-state">
+        <div v-if="planStore.loading || submitting" class="loading-state">
             <i class="ri-loader-4-line spin"></i> Loading plans...
         </div>
         <div v-else-if="error" class="error-state">
@@ -27,7 +26,7 @@
 
         <!-- Plans Grid -->
         <div v-else class="plans-grid">
-            <div v-for="plan in planStore.plans" :key="plan.id" class="plan-card" :class="{
+            <div v-for="plan in visiblePlans" :key="plan.id" class="plan-card" :class="{
                 popular: plan.name === 'Professional',
                 selected: selectedPlanId === plan.id,
             }" @click="selectPlan(plan, false)">
@@ -84,7 +83,7 @@
         </div>
 
         <!-- Feature Comparison -->
-        <div class="comparison-section" v-if="planStore.plans.length">
+        <div class="comparison-section" v-if="visiblePlans.length">
             <h2>Compare Plans</h2>
             <p class="section-subtitle">Detailed feature breakdown across all plans</p>
             <FeatureComparison :selected-plan="selectedPlanIdForComparison" />
@@ -117,11 +116,13 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, ref, onMounted, computed, watch } from 'vue'
+import { defineComponent, ref, onMounted, computed } from 'vue'
 import { useSubscriptionPlanStore } from '@/stores/subscriptionPlanStore'
 import { useOnboardingStore } from '@/stores/onboardingStore'
 import FeatureComparison from '@/components/Onboarding/FeatureComparison.vue'
 import type { SubscriptionPlan } from '@/types/SubscriptionPlan'
+import { BillingCycle } from '@/enums/BillingCycle'
+import { getCurrentOnboarding, getOnboardingStatus, selectOnboardingPlan } from '@/services/onboardingService'
 
 type PlanId = 'starter' | 'professional' | 'enterprise'
 
@@ -137,6 +138,11 @@ export default defineComponent({
         const selectedPlanId = ref<number | null>(null)
         const selectedPlanName = ref<string>('')
         const error = ref<string | null>(null)
+        const submitting = ref(false)
+
+        const selectedCycle = computed(() => billingPeriod.value === 'monthly'
+            ? BillingCycle.MONTHLY : BillingCycle.YEARLY)
+        const visiblePlans = computed(() => planStore.plans.filter(plan => plan.billingCycle === selectedCycle.value))
 
         // Helper to extract error message from API response
         const getErrorMessage = (error: any): string => {
@@ -163,54 +169,56 @@ export default defineComponent({
         })
 
         const displayPrice = (plan: SubscriptionPlan): string => {
-            if (billingPeriod.value === 'annual') {
-                return (plan.price * 12 * 0.8).toFixed(2)
-            }
             return plan.price.toFixed(2)
         }
 
-        const selectPlan = (plan: SubscriptionPlan, isTrial: boolean) => {
-            selectedPlanId.value = plan.id
-            selectedPlanName.value = plan.name
-
-            const planData = {
-                subscriptionPlanId: plan.id,
-                billingCycle: billingPeriod.value,
-                price: isTrial ? 0 : parseFloat(displayPrice(plan)),
-                isTrial,
-                trialEndDate: isTrial && plan.trialAvailable
-                    ? new Date(Date.now() + plan.trialDays * 24 * 60 * 60 * 1000).toISOString()
-                    : undefined,
+        const selectPlan = async (plan: SubscriptionPlan, trialRequested: boolean) => {
+            error.value = null
+            submitting.value = true
+            try {
+                const current = onboardingStore.sessionId
+                    ? await getOnboardingStatus(onboardingStore.sessionId)
+                    : await getCurrentOnboarding()
+                onboardingStore.applyAuthoritativeStatus(current.data)
+                const signature = `${plan.id}:${plan.billingCycle}:${trialRequested}:${plan.version}`
+                const response = await selectOnboardingPlan(current.data.sessionId,
+                    onboardingStore.idempotencyKeyFor(signature), {
+                        planId: plan.id,
+                        billingCycle: plan.billingCycle,
+                        trialRequested,
+                        expectedVersion: current.data.version,
+                    })
+                onboardingStore.applyAuthoritativeStatus(response.data)
+                selectedPlanId.value = response.data.entitlementIntent?.subscriptionPlanId ?? plan.id
+                selectedPlanName.value = plan.name
+                await onboardingStore.saveProgress()
+                emit('selected', Boolean(response.data.entitlementIntent))
+            } catch (err: any) {
+                error.value = getErrorMessage(err)
+                emit('selected', false)
+            } finally {
+                submitting.value = false
             }
-
-            onboardingStore.setPlanData(planData)
-            emit('selected', true)
         }
 
         onMounted(async () => {
             try {
                 await planStore.fetchPlans()
+                try {
+                    const response = onboardingStore.sessionId
+                        ? await getOnboardingStatus(onboardingStore.sessionId)
+                        : await getCurrentOnboarding()
+                    onboardingStore.applyAuthoritativeStatus(response.data)
+                    selectedPlanId.value = response.data.entitlementIntent?.subscriptionPlanId ?? null
+                    if (selectedPlanId.value) {
+                        selectedPlanName.value = planStore.plans.find(plan => plan.id === selectedPlanId.value)?.name || ''
+                    }
+                } catch (statusError: any) {
+                    if (statusError.response?.status !== 404) throw statusError
+                }
             } catch (err: any) {
                 console.error('Failed to load plans:', err)
                 error.value = getErrorMessage(err)
-            }
-        })
-
-        watch(billingPeriod, () => {
-            if (selectedPlanId.value) {
-                const plan = planStore.plans.find(p => p.id === selectedPlanId.value)
-                if (plan) {
-                    const currentPlanData = onboardingStore.planData
-                    if (currentPlanData) {
-                        const newPlanData = {
-                            ...currentPlanData,
-                            billingCycle: billingPeriod.value,
-                            price: currentPlanData.isTrial ? 0 : parseFloat(displayPrice(plan)),
-                        }
-                        onboardingStore.setPlanData(newPlanData)
-                        emit('selected', true)
-                    }
-                }
             }
         })
 
@@ -221,6 +229,8 @@ export default defineComponent({
             selectedPlanName,
             selectedPlanIdForComparison,
             error,
+            submitting,
+            visiblePlans,
             displayPrice,
             selectPlan,
         }
