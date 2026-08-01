@@ -34,6 +34,7 @@ class OnboardingPlanServiceImplTest {
     @Mock OnboardingEntitlementIntentRepository intentRepository;
     @Mock SubscriptionPlanRepository planRepository;
     @Mock CompanySubscriptionRepository companySubscriptionRepository;
+    @Mock OnboardingPaymentIntentRepository paymentIntentRepository;
 
     private OnboardingPlanServiceImpl service;
     private OnboardingSession session;
@@ -41,7 +42,7 @@ class OnboardingPlanServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new OnboardingPlanServiceImpl(sessionRepository, intentRepository,
-                planRepository, companySubscriptionRepository);
+                planRepository, companySubscriptionRepository, paymentIntentRepository);
         session = OnboardingSession.builder()
                 .id(1L).publicId(UUID.randomUUID()).normalizedEmail("owner@example.test")
                 .verificationPurpose(VerificationType.USER_REGISTRATION)

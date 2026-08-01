@@ -36,6 +36,7 @@ import org.slf4j.LoggerFactory;
 class OnboardingServiceImplTest {
     @Mock OnboardingSessionRepository sessionRepository;
     @Mock nextpos.app.nextpos.repository.OnboardingEntitlementIntentRepository entitlementIntentRepository;
+    @Mock nextpos.app.nextpos.repository.OnboardingPaymentIntentRepository paymentIntentRepository;
     @Mock EmailVerificationRepository verificationRepository;
     @Mock VerificationQueuePublisher queuePublisher;
     @Mock TokenGenerator tokenGenerator;
@@ -50,6 +51,7 @@ class OnboardingServiceImplTest {
         properties = new VerificationProperties();
         encoder = new BCryptPasswordEncoder(4);
         service = new OnboardingServiceImpl(sessionRepository, entitlementIntentRepository,
+                paymentIntentRepository,
                 verificationRepository, queuePublisher,
                 tokenGenerator, encoder, properties, tokenService);
         lenient().when(sessionRepository.saveAndFlush(any())).thenAnswer(invocation -> {

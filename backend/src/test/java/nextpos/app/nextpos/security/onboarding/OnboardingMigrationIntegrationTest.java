@@ -45,6 +45,27 @@ class OnboardingMigrationIntegrationTest {
             assertThat(columnExists(connection, "companies", "onboarding_lifecycle")).isTrue();
             assertThat(columnExists(connection, "onboarding_entitlement_intents", "request_hash")).isTrue();
             assertThat(columnExists(connection, "subscription_plans", "publicly_available_for_onboarding")).isTrue();
+            assertThat(columnExists(connection, "onboarding_payment_intents", "provider_order_id")).isTrue();
+            assertThat(columnExists(connection, "provider_event_ledger", "provider_event_id")).isTrue();
+            assertThat(columnExists(connection, "transactional_outbox", "event_id")).isTrue();
+        }
+    }
+
+    @Test
+    void upgradesV5WithoutChargingOrActivatingExistingData() throws Exception {
+        Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .locations("classpath:db/migration").target(MigrationVersion.fromVersion("5"))
+                .mixed(true).cleanDisabled(false)
+                .configuration(Map.of("flyway.postgresql.transactional.lock", "false")).load().migrate();
+        try (Connection connection = connection(); var statement = connection.createStatement()) {
+            statement.executeUpdate("insert into companies (company_name,phone,email,created_at,is_active,is_deleted,onboarding_lifecycle) values ('V5 Tenant','+1002','v5@example.test',now(),true,false,'LEGACY_COMPLETE')");
+        }
+        flyway().migrate();
+        try (Connection connection = connection(); var statement = connection.createStatement()) {
+            for (String table : java.util.List.of("onboarding_payment_intents", "provider_event_ledger", "transactional_outbox", "company_subscriptions")) {
+                try (ResultSet rows = statement.executeQuery("select count(*) from " + table)) { rows.next(); assertThat(rows.getLong(1)).isZero(); }
+            }
+            try (ResultSet tenant = statement.executeQuery("select is_active from companies where email='v5@example.test'")) { tenant.next(); assertThat(tenant.getBoolean(1)).isTrue(); }
         }
     }
 
@@ -206,6 +227,18 @@ class OnboardingMigrationIntegrationTest {
         }
         assertThat(successes.get()).isEqualTo(1);
         assertThat(conflicts.get()).isEqualTo(1);
+    }
+
+    @Test
+    void databaseRejectsConcurrentDuplicateProviderEvents() throws Exception {
+        flyway().migrate();
+        String insert = "insert into provider_event_ledger (provider,provider_event_id,event_type,payload_hash,outcome,received_at) values ('RAZORPAY','evt_same','payment.captured',?, 'RECEIVED',now())";
+        CountDownLatch start = new CountDownLatch(1); AtomicInteger successes = new AtomicInteger(); AtomicInteger conflicts = new AtomicInteger();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            for (int i=0;i<2;i++) { int n=i; executor.submit(() -> { try (Connection c=connection(); var s=c.prepareStatement(insert)) { start.await(5,TimeUnit.SECONDS); s.setString(1,(n==0?"a":"b").repeat(64)); s.executeUpdate(); successes.incrementAndGet(); } catch(Exception expected){ conflicts.incrementAndGet(); }}); }
+            start.countDown(); executor.shutdown(); assertThat(executor.awaitTermination(20,TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(successes.get()).isEqualTo(1); assertThat(conflicts.get()).isEqualTo(1);
     }
 
     private static Flyway flyway() {
