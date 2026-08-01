@@ -64,6 +64,12 @@ class OnboardingTokenServiceTest {
         session.setTokenNonce(UUID.randomUUID());
         when(repository.findByPublicId(session.getPublicId())).thenReturn(Optional.of(session));
         assertThatThrownBy(() -> service.verify(token)).isInstanceOf(BadCredentialsException.class);
+
+        OnboardingSession revoked = verifiedSession(LocalDateTime.now().plusMinutes(5));
+        String revokedToken = service.issue(revoked);
+        revoked.setState(OnboardingState.REVOKED);
+        when(repository.findByPublicId(revoked.getPublicId())).thenReturn(Optional.of(revoked));
+        assertThatThrownBy(() -> service.verify(revokedToken)).isInstanceOf(BadCredentialsException.class);
     }
 
     private OnboardingSession verifiedSession(LocalDateTime expiresAt) {

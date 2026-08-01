@@ -28,6 +28,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 
 @ExtendWith(MockitoExtension.class)
 class OnboardingServiceImplTest {
@@ -73,6 +76,10 @@ class OnboardingServiceImplTest {
 
     @Test
     void requestStoresOnlyHashAndQueuesOtpWithoutLoggingIt() {
+        Logger logger = (Logger) LoggerFactory.getLogger(OnboardingServiceImpl.class);
+        ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
         OnboardingSession session = session(OnboardingState.PENDING_VERIFICATION);
         when(sessionRepository.findByPublicIdForUpdate(session.getPublicId())).thenReturn(Optional.of(session));
         when(verificationRepository.findBySessionPublicIdForUpdate(session.getPublicId())).thenReturn(Optional.empty());
@@ -86,6 +93,9 @@ class OnboardingServiceImplTest {
         assertThat(encoder.matches("123456", captor.getValue().getTokenHash())).isTrue();
         verify(queuePublisher).publishVerificationEmail(any(), eq("owner@example.test"), eq("123456"),
                 eq(VerificationType.USER_REGISTRATION), any());
+        assertThat(logs.list).extracting(event -> event.getFormattedMessage())
+                .noneMatch(message -> message.contains("123456"));
+        logger.detachAppender(logs);
     }
 
     @Test
