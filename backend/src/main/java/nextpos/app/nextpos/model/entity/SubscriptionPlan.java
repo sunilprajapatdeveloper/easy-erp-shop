@@ -106,6 +106,16 @@ public class SubscriptionPlan {
     @Column(nullable = false)
     private boolean isDeleted = false;
 
+    @Builder.Default
+    @Column(name = "publicly_available_for_onboarding", nullable = false)
+    private boolean publiclyAvailableForOnboarding = false;
+
+    @Column(name = "available_from")
+    private LocalDateTime availableFrom;
+
+    @Column(name = "available_until")
+    private LocalDateTime availableUntil;
+
     /** Auditing fields. */
     @Column(nullable = false, updatable = false)
     private Long createdBy;

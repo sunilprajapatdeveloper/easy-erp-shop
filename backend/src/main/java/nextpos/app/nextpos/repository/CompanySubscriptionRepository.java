@@ -32,4 +32,8 @@ public interface CompanySubscriptionRepository extends JpaRepository<CompanySubs
 
         /** 🔹 Fetch all non-deleted subscriptions for a company */
         List<CompanySubscription> findByCompanyIdAndIsDeletedFalse(Long companyId);
+
+        @Query("select (count(cs) > 0) from CompanySubscription cs " +
+                        "where lower(cs.company.email) = lower(:email) and cs.trialActive = true")
+        boolean existsTrialByCompanyEmail(String email);
 }

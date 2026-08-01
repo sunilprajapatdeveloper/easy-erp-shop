@@ -14,6 +14,7 @@ import nextpos.app.nextpos.model.enums.BillingCycle;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDateTime;
 
 @Getter
 @NoArgsConstructor
@@ -28,7 +29,7 @@ public class CreateSubscriptionPlanRequest {
     private String description;
 
     @NotNull(message = "Price is required")
-    @DecimalMin(value = "0.0", inclusive = false, message = "Price must be greater than zero")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Price cannot be negative")
     private BigDecimal price;
 
     @NotBlank(message = "Currency code is required")
@@ -56,4 +57,9 @@ public class CreateSubscriptionPlanRequest {
 
     @Builder.Default
     private List<String> availableRegions = List.of();
+
+    @Builder.Default
+    private boolean publiclyAvailableForOnboarding = false;
+    private LocalDateTime availableFrom;
+    private LocalDateTime availableUntil;
 }

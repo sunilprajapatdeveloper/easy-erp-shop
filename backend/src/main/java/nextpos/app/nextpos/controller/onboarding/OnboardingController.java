@@ -7,6 +7,9 @@ import nextpos.app.nextpos.model.dto.request.OnboardingVerificationRequest;
 import nextpos.app.nextpos.model.dto.request.ValidateOnboardingVerificationRequest;
 import nextpos.app.nextpos.model.dto.response.OnboardingStatusResponse;
 import nextpos.app.nextpos.service.interf.OnboardingService;
+import nextpos.app.nextpos.service.interf.OnboardingPlanService;
+import nextpos.app.nextpos.model.dto.request.SelectOnboardingPlanRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +21,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class OnboardingController {
     private final OnboardingService onboardingService;
+    private final OnboardingPlanService onboardingPlanService;
 
     @PostMapping("/sessions")
     public ResponseEntity<OnboardingStatusResponse> begin(@Valid @RequestBody BeginOnboardingRequest request) {
@@ -57,10 +61,25 @@ public class OnboardingController {
         return onboardingService.status(sessionId);
     }
 
+    @GetMapping("/current")
+    @PreAuthorize("isAuthenticated()")
+    public OnboardingStatusResponse current() {
+        return onboardingService.current();
+    }
+
     @PostMapping("/sessions/{sessionId}/revoke")
     public OnboardingStatusResponse revoke(
             @PathVariable UUID sessionId,
             @Valid @RequestBody OnboardingVerificationRequest request) {
         return onboardingService.revoke(sessionId, request.getExpectedVersion());
+    }
+
+    @PostMapping("/sessions/{sessionId}/plan")
+    @PreAuthorize("isAuthenticated()")
+    public OnboardingStatusResponse selectPlan(
+            @PathVariable UUID sessionId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody SelectOnboardingPlanRequest request) {
+        return onboardingPlanService.select(sessionId, idempotencyKey, request);
     }
 }

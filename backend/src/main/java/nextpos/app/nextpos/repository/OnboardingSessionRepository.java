@@ -19,6 +19,9 @@ public interface OnboardingSessionRepository extends JpaRepository<OnboardingSes
 
     Optional<OnboardingSession> findByPublicId(UUID publicId);
 
+    Optional<OnboardingSession> findFirstByCompanyIdAndAdminUserIdOrderByCreatedAtDesc(
+            Long companyId, Long adminUserId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from OnboardingSession s where s.publicId = :publicId")
     Optional<OnboardingSession> findByPublicIdForUpdate(@Param("publicId") UUID publicId);

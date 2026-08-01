@@ -23,4 +23,5 @@ public class OnboardingStatusResponse {
     Boolean retryable;
     Long retryAfterSeconds;
     String onboardingContext;
+    EntitlementIntentResponse entitlementIntent;
 }

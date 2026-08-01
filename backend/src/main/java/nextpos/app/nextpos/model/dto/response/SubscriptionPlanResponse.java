@@ -48,6 +48,9 @@ public class SubscriptionPlanResponse {
     private LocalDateTime updatedAt;
 
     private Long version;
+    private boolean publiclyAvailableForOnboarding;
+    private LocalDateTime availableFrom;
+    private LocalDateTime availableUntil;
 
     /**
      * Constructor to map from entity to response DTO.
@@ -74,5 +77,8 @@ public class SubscriptionPlanResponse {
         this.createdAt = plan.getCreatedAt();
         this.updatedAt = plan.getUpdatedAt();
         this.version = plan.getVersion();
+        this.publiclyAvailableForOnboarding = plan.isPubliclyAvailableForOnboarding();
+        this.availableFrom = plan.getAvailableFrom();
+        this.availableUntil = plan.getAvailableUntil();
     }
 }

@@ -10,5 +10,6 @@ public interface OnboardingService {
     OnboardingStatusResponse requestVerification(UUID sessionId, long expectedVersion, boolean resend);
     OnboardingStatusResponse validate(UUID sessionId, String token, long expectedVersion);
     OnboardingStatusResponse status(UUID sessionId);
+    OnboardingStatusResponse current();
     OnboardingStatusResponse revoke(UUID sessionId, long expectedVersion);
 }

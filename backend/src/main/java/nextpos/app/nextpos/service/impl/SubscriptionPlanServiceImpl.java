@@ -48,6 +48,9 @@ public class SubscriptionPlanServiceImpl implements SubscriptionPlanService {
                 .maxBranches(request.getMaxBranches())
                 .features(request.getFeatures())
                 .availableRegions(request.getAvailableRegions())
+                .publiclyAvailableForOnboarding(request.isPubliclyAvailableForOnboarding())
+                .availableFrom(request.getAvailableFrom())
+                .availableUntil(request.getAvailableUntil())
                 .status(PlanStatus.ACTIVE)
                 .isDeleted(false)
                 .createdBy(currentUserId)
@@ -75,8 +78,13 @@ public class SubscriptionPlanServiceImpl implements SubscriptionPlanService {
     @Override
     @Transactional(readOnly = true)
     public List<SubscriptionPlanResponse> listSubscriptionPlans() {
+        LocalDateTime now = LocalDateTime.now();
         return subscriptionPlanRepository.findAllByIsDeletedFalse()
                 .stream()
+                .filter(plan -> plan.getStatus() == PlanStatus.ACTIVE)
+                .filter(SubscriptionPlan::isPubliclyAvailableForOnboarding)
+                .filter(plan -> plan.getAvailableFrom() == null || !plan.getAvailableFrom().isAfter(now))
+                .filter(plan -> plan.getAvailableUntil() == null || plan.getAvailableUntil().isAfter(now))
                 .map(this::toResponse)
                 .toList();
     }
@@ -113,6 +121,12 @@ public class SubscriptionPlanServiceImpl implements SubscriptionPlanService {
             plan.setAvailableRegions(request.getAvailableRegions());
         if (request.getStatus() != null)
             plan.setStatus(request.getStatus());
+        if (request.getPubliclyAvailableForOnboarding() != null)
+            plan.setPubliclyAvailableForOnboarding(request.getPubliclyAvailableForOnboarding());
+        if (request.getAvailableFrom() != null)
+            plan.setAvailableFrom(request.getAvailableFrom());
+        if (request.getAvailableUntil() != null)
+            plan.setAvailableUntil(request.getAvailableUntil());
 
         plan.setUpdatedBy(currentUserId);
         plan.setUpdatedAt(LocalDateTime.now());
@@ -163,6 +177,9 @@ public class SubscriptionPlanServiceImpl implements SubscriptionPlanService {
                 .createdAt(plan.getCreatedAt())
                 .updatedAt(plan.getUpdatedAt())
                 .version(plan.getVersion())
+                .publiclyAvailableForOnboarding(plan.isPubliclyAvailableForOnboarding())
+                .availableFrom(plan.getAvailableFrom())
+                .availableUntil(plan.getAvailableUntil())
                 .build();
     }
 }

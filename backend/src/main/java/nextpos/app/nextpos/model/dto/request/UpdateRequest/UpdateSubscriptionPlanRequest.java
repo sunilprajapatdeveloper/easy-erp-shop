@@ -14,6 +14,7 @@ import nextpos.app.nextpos.model.enums.PlanStatus;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDateTime;
 
 /**
  * Request DTO for updating an existing Subscription Plan.
@@ -31,7 +32,7 @@ public class UpdateSubscriptionPlanRequest {
 
     private String description;
 
-    @DecimalMin(value = "0.0", inclusive = false, message = "Price must be greater than zero")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Price cannot be negative")
     private BigDecimal price;
 
     @Size(max = 10, message = "Currency code must not exceed 10 characters")
@@ -63,6 +64,9 @@ public class UpdateSubscriptionPlanRequest {
     private List<String> availableRegions;
 
     private PlanStatus status;
+    private Boolean publiclyAvailableForOnboarding;
+    private LocalDateTime availableFrom;
+    private LocalDateTime availableUntil;
 
     /**
      * User performing the update (for auditing).

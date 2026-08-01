@@ -13,7 +13,9 @@ import nextpos.app.nextpos.model.enums.VerificationStatus;
 import nextpos.app.nextpos.model.enums.VerificationType;
 import nextpos.app.nextpos.repository.EmailVerificationRepository;
 import nextpos.app.nextpos.repository.OnboardingSessionRepository;
+import nextpos.app.nextpos.repository.OnboardingEntitlementIntentRepository;
 import nextpos.app.nextpos.security.onboarding.OnboardingTokenService;
+import nextpos.app.nextpos.security.context.UserContext;
 import nextpos.app.nextpos.service.interf.OnboardingService;
 import nextpos.app.nextpos.service.queue.VerificationQueuePublisher;
 import nextpos.app.nextpos.util.TokenGenerator;
@@ -39,6 +41,7 @@ public class OnboardingServiceImpl implements OnboardingService {
     private static final Duration SESSION_LIFETIME = Duration.ofHours(24);
 
     private final OnboardingSessionRepository sessionRepository;
+    private final OnboardingEntitlementIntentRepository entitlementIntentRepository;
     private final EmailVerificationRepository verificationRepository;
     private final VerificationQueuePublisher queuePublisher;
     private final TokenGenerator tokenGenerator;
@@ -203,6 +206,21 @@ public class OnboardingServiceImpl implements OnboardingService {
 
     @Override
     @Transactional
+    public OnboardingStatusResponse current() {
+        Long companyId = UserContext.getCurrentCompanyId();
+        Long userId = UserContext.getCurrentUserId();
+        OnboardingSession session = sessionRepository
+                .findFirstByCompanyIdAndAdminUserIdOrderByCreatedAtDesc(companyId, userId)
+                .orElseThrow(() -> new OnboardingException(HttpStatus.NOT_FOUND, "ONBOARDING_NOT_FOUND",
+                        "No onboarding session belongs to the authenticated company owner",
+                        false, null, null, null));
+        expireIfNecessary(session, LocalDateTime.now());
+        sessionRepository.saveAndFlush(session);
+        return response(session, null, null);
+    }
+
+    @Override
+    @Transactional
     public OnboardingStatusResponse revoke(UUID sessionId, long expectedVersion) {
         OnboardingSession session = lockedSession(sessionId);
         requireVersion(session, expectedVersion);
@@ -253,13 +271,24 @@ public class OnboardingServiceImpl implements OnboardingService {
         List<String> actions = switch (session.getState()) {
             case PENDING_VERIFICATION -> List.of("REQUEST_VERIFICATION", "VALIDATE_VERIFICATION", "REVOKE");
             case EMAIL_VERIFIED -> List.of("CREATE_COMPANY", "RESUME", "REVOKE");
+            case PLAN_SELECTED -> List.of("RESUME");
+            case PAYMENT_PENDING -> List.of("RESELECT_PLAN", "START_PAYMENT", "RESUME");
+            case TENANT_BOOTSTRAPPING -> List.of("RESELECT_PLAN", "START_TENANT_BOOTSTRAP", "RESUME");
             default -> List.of();
         };
         String next = switch (session.getState()) {
             case PENDING_VERIFICATION -> "VERIFY_EMAIL";
             case EMAIL_VERIFIED -> session.getCompanyId() == null ? "CREATE_COMPANY" : "CREATE_ADMIN";
+            case PLAN_SELECTED -> "COMMERCIAL_DECISION";
+            case PAYMENT_PENDING -> "PAYMENT";
+            case TENANT_BOOTSTRAPPING -> "TENANT_BOOTSTRAP";
             default -> null;
         };
+        var entitlement = entitlementIntentRepository
+                .findByOnboardingSessionPublicIdAndStatus(session.getPublicId(),
+                        nextpos.app.nextpos.model.enums.EntitlementIntentStatus.ACTIVE)
+                .map(nextpos.app.nextpos.model.dto.response.EntitlementIntentResponse::from)
+                .orElse(null);
         return OnboardingStatusResponse.builder()
                 .sessionId(session.getPublicId())
                 .email(session.getNormalizedEmail())
@@ -272,6 +301,7 @@ public class OnboardingServiceImpl implements OnboardingService {
                 .retryable(retryAfter != null)
                 .retryAfterSeconds(retryAfter)
                 .onboardingContext(context)
+                .entitlementIntent(entitlement)
                 .build();
     }
 
