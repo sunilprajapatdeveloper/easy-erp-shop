@@ -43,6 +43,8 @@ class OnboardingMigrationIntegrationTest {
             assertThat(columnExists(connection, "onboarding_sessions", "version")).isTrue();
             assertThat(columnExists(connection, "email_verifications", "onboarding_session_id")).isTrue();
             assertThat(columnExists(connection, "companies", "onboarding_lifecycle")).isTrue();
+            assertThat(columnExists(connection, "onboarding_entitlement_intents", "request_hash")).isTrue();
+            assertThat(columnExists(connection, "subscription_plans", "publicly_available_for_onboarding")).isTrue();
         }
     }
 
@@ -106,6 +108,104 @@ class OnboardingMigrationIntegrationTest {
             assertThat(result.next()).isTrue();
             assertThat(result.getString(1)).isEqualTo("LEGACY_COMPLETE");
         }
+    }
+
+    @Test
+    void upgradesV4WithoutCreatingSubscriptionsOrAffectingExistingTenants() throws Exception {
+        Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .locations("classpath:db/migration")
+                .target(MigrationVersion.fromVersion("4"))
+                .mixed(true).cleanDisabled(false)
+                .configuration(Map.of("flyway.postgresql.transactional.lock", "false"))
+                .load().migrate();
+        try (Connection connection = connection(); var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    insert into companies
+                    (company_name, phone, email, created_at, is_active, is_deleted, onboarding_lifecycle)
+                    values ('V4 Tenant', '+10000000001', 'v4@example.test', now(), true, false, 'LEGACY_COMPLETE')
+                    """);
+        }
+
+        flyway().migrate();
+        try (Connection connection = connection(); var statement = connection.createStatement()) {
+            try (ResultSet company = statement.executeQuery(
+                    "select is_active, onboarding_lifecycle from companies where email='v4@example.test'")) {
+                assertThat(company.next()).isTrue();
+                assertThat(company.getBoolean(1)).isTrue();
+                assertThat(company.getString(2)).isEqualTo("LEGACY_COMPLETE");
+            }
+            try (ResultSet subscriptions = statement.executeQuery("select count(*) from company_subscriptions")) {
+                subscriptions.next();
+                assertThat(subscriptions.getLong(1)).isZero();
+            }
+        }
+    }
+
+    @Test
+    void databaseAllowsOnlyOneActiveCommercialIntentUnderConcurrency() throws Exception {
+        flyway().migrate();
+        long sessionDatabaseId;
+        long planId;
+        try (Connection connection = connection(); var statement = connection.createStatement()) {
+            try (ResultSet plan = statement.executeQuery("""
+                    insert into subscription_plans
+                    (billing_cycle, created_at, created_by, currency, is_deleted, name, price, status,
+                     trial_available, trial_days, updated_at, version, publicly_available_for_onboarding)
+                    values ('MONTHLY', now(), 1, 'USD', false, 'Concurrent Plan', 10.00, 'ACTIVE',
+                            true, 14, now(), 0, true) returning id
+                    """)) {
+                plan.next();
+                planId = plan.getLong(1);
+            }
+            try (ResultSet session = statement.executeQuery("""
+                    insert into onboarding_sessions
+                    (public_id, normalized_email, verification_purpose, state, expires_at, token_nonce,
+                     created_at, updated_at, version)
+                    values (gen_random_uuid(), 'commercial@example.test', 'USER_REGISTRATION', 'EMAIL_VERIFIED',
+                            now() + interval '1 day', gen_random_uuid(), now(), now(), 0) returning id
+                    """)) {
+                session.next();
+                sessionDatabaseId = session.getLong(1);
+            }
+        }
+
+        String insert = """
+                insert into onboarding_entitlement_intents
+                (public_id, onboarding_session_id, plan_id, plan_version, plan_name, billing_cycle, currency,
+                 list_price, discount_amount, tax_amount, amount_due_now, recurring_amount, trial_granted,
+                 trial_days, payment_required, decided_at, status, resulting_state, idempotency_key,
+                 request_hash, created_at, updated_at, version)
+                values (?, ?, ?, 0, 'Concurrent Plan', 'MONTHLY', 'USD', 10, 0, 0, 10, 10, false, 0,
+                        true, now(), 'ACTIVE', 'PAYMENT_PENDING', ?, ?, now(), now(), 0)
+                """;
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger successes = new AtomicInteger();
+        AtomicInteger conflicts = new AtomicInteger();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < 2; i++) {
+                int requestNumber = i;
+                executor.submit(() -> {
+                    try (Connection connection = connection(); var statement = connection.prepareStatement(insert)) {
+                        start.await(5, TimeUnit.SECONDS);
+                        statement.setObject(1, UUID.randomUUID());
+                        statement.setLong(2, sessionDatabaseId);
+                        statement.setLong(3, planId);
+                        statement.setString(4, "commercial-key-000" + requestNumber);
+                        statement.setString(5, "a".repeat(63) + requestNumber);
+                        statement.executeUpdate();
+                        successes.incrementAndGet();
+                    } catch (Exception expectedConflict) {
+                        conflicts.incrementAndGet();
+                    }
+                });
+            }
+            start.countDown();
+            executor.shutdown();
+            assertThat(executor.awaitTermination(20, TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(successes.get()).isEqualTo(1);
+        assertThat(conflicts.get()).isEqualTo(1);
     }
 
     private static Flyway flyway() {

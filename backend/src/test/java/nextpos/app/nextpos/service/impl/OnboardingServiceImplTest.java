@@ -35,6 +35,7 @@ import org.slf4j.LoggerFactory;
 @ExtendWith(MockitoExtension.class)
 class OnboardingServiceImplTest {
     @Mock OnboardingSessionRepository sessionRepository;
+    @Mock nextpos.app.nextpos.repository.OnboardingEntitlementIntentRepository entitlementIntentRepository;
     @Mock EmailVerificationRepository verificationRepository;
     @Mock VerificationQueuePublisher queuePublisher;
     @Mock TokenGenerator tokenGenerator;
@@ -48,7 +49,8 @@ class OnboardingServiceImplTest {
     void setUp() {
         properties = new VerificationProperties();
         encoder = new BCryptPasswordEncoder(4);
-        service = new OnboardingServiceImpl(sessionRepository, verificationRepository, queuePublisher,
+        service = new OnboardingServiceImpl(sessionRepository, entitlementIntentRepository,
+                verificationRepository, queuePublisher,
                 tokenGenerator, encoder, properties, tokenService);
         lenient().when(sessionRepository.saveAndFlush(any())).thenAnswer(invocation -> {
             OnboardingSession session = invocation.getArgument(0);

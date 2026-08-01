@@ -51,7 +51,11 @@ class OnboardingTokenServiceTest {
         when(repository.findByPublicId(session.getPublicId())).thenReturn(Optional.of(session));
         OnboardingTokenService service = new OnboardingTokenService(SECRET, 60_000, repository);
         String token = service.issue(session);
-        String tampered = token.substring(0, token.length() - 1) + (token.endsWith("a") ? "b" : "a");
+        int signatureStart = token.lastIndexOf('.') + 1;
+        char original = token.charAt(signatureStart);
+        String tampered = token.substring(0, signatureStart)
+                + (original == 'a' ? 'b' : 'a')
+                + token.substring(signatureStart + 1);
         assertThatThrownBy(() -> service.verify(tampered)).isInstanceOf(BadCredentialsException.class);
     }
 
