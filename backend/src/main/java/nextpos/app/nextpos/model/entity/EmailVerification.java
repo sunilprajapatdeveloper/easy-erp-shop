@@ -25,6 +25,14 @@ public class EmailVerification {
     @GeneratedValue(strategy = GenerationType.AUTO)
     private UUID id;
 
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "onboarding_session_id", unique = true)
+    private OnboardingSession onboardingSession;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
     @Column(nullable = false)
     private String email;
 
