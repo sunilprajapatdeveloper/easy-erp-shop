@@ -24,6 +24,9 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
         @Query("SELECT v FROM EmailVerification v WHERE v.onboardingSession.publicId = :sessionId")
         java.util.Optional<EmailVerification> findBySessionPublicIdForUpdate(@Param("sessionId") UUID sessionId);
 
+        @Query("SELECT v FROM EmailVerification v WHERE v.onboardingSession.publicId = :sessionId")
+        java.util.Optional<EmailVerification> findBySessionPublicId(@Param("sessionId") UUID sessionId);
+
         List<EmailVerification> findByEmailAndVerificationTypeAndStatus(
                         String email, VerificationType type, VerificationStatus status);
 

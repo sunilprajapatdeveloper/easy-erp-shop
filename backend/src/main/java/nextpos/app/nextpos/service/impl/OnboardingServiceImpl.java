@@ -153,9 +153,6 @@ public class OnboardingServiceImpl implements OnboardingService {
         }
         if (challenge.getExpiresAt().isBefore(now)) {
             challenge.setStatus(VerificationStatus.EXPIRED);
-            session.setState(OnboardingState.EXPIRED);
-            session.setExpiredAt(now);
-            session.setTerminalAt(now);
             session.setLastFailureCode("VERIFICATION_EXPIRED");
             throw new OnboardingException(HttpStatus.GONE, "VERIFICATION_EXPIRED",
                     "Verification has expired", false, null, session.getState(), session.getVersion());
@@ -219,6 +216,7 @@ public class OnboardingServiceImpl implements OnboardingService {
         verificationRepository.findBySessionPublicIdForUpdate(sessionId).ifPresent(challenge -> {
             if (challenge.getStatus() == VerificationStatus.PENDING) challenge.setStatus(VerificationStatus.REVOKED);
         });
+        sessionRepository.saveAndFlush(session);
         return response(session, null, null);
     }
 

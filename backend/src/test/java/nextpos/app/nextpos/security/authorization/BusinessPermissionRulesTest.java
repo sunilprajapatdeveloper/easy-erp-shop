@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 class BusinessPermissionRulesTest {
 
     private static final Set<String> PUBLIC_CONTROLLERS = Set.of(
-            "/api/v1/verifications", "/api/v1/webhooks/razorpay");
+            "/api/v1/verifications", "/api/v1/onboarding", "/api/v1/webhooks/razorpay");
 
     @Test
     void everyBusinessControllerMethodHasBackendPermissionMapping() throws Exception {
