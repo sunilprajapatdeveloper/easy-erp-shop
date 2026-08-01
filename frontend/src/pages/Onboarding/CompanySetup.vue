@@ -227,11 +227,14 @@ export default defineComponent({
 
             isSubmitting.value = true
             try {
+                if (!onboardingStore.onboardingToken) {
+                    throw new Error('Verified onboarding context is missing')
+                }
                 const createdCompany = await companyStore.addCompany({
                     companyName: form.value.companyName,
                     email: form.value.email,
                     phone: form.value.phone
-                })
+                }, onboardingStore.onboardingToken)
 
                 const companyId = createdCompany.id
                 onboardingStore.setCompanyId(companyId)

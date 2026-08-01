@@ -29,6 +29,8 @@ export interface VerificationResult {
   referenceId?: string;
   referenceType?: string;
   message?: string;
+  onboardingContext?: string;
+  onboardingVersion?: number;
 }
 
 export type { VerificationType, VerificationStatus };

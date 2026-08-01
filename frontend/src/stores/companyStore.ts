@@ -39,11 +39,11 @@ export const useCompanyStore = defineStore("company", {
       }
     },
 
-    async addCompany(data: CreateCompanyRequest) {
+    async addCompany(data: CreateCompanyRequest, onboardingToken: string) {
       this.loading = true;
       this.error = null;
       try {
-        const res = await createCompany(data);
+        const res = await createCompany(data, onboardingToken);
         this.companyDetails.set(res.data.id, res.data);
         this.companies.push(res.data);
         return res.data;
