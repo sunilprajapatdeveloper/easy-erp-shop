@@ -20,9 +20,7 @@ import lombok.RequiredArgsConstructor;
 import java.util.List;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
-import nextpos.app.nextpos.security.onboarding.OnboardingContext;
-import nextpos.app.nextpos.security.onboarding.OnboardingTokenService;
-import org.springframework.security.authentication.BadCredentialsException;
+import nextpos.app.nextpos.service.impl.OnboardingOwnerRegistrationService;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -31,7 +29,7 @@ public class UserController {
 
     private final UserService userService;
     private final MediaService mediaService;
-    private final OnboardingTokenService onboardingTokenService;
+    private final OnboardingOwnerRegistrationService onboardingOwnerRegistrationService;
 
     @PostMapping
     @PreAuthorize("hasAuthority('USER_CREATE')")
@@ -68,14 +66,8 @@ public class UserController {
     @PostMapping("/register")
     public ResponseEntity<JwtResponse> signup(@Valid @RequestBody UserRegisterRequest request,
             @RequestHeader("X-Onboarding-Token") String onboardingToken) {
-        OnboardingContext context = onboardingTokenService.verify(onboardingToken);
-        if (!context.email().equalsIgnoreCase(request.getEmail())) {
-            throw new BadCredentialsException("Onboarding context does not match registration email");
-        }
-        if (context.companyId() == null) {
-            throw new BadCredentialsException("Onboarding company has not been created");
-        }
-        return ResponseEntity.status(HttpStatus.CREATED).body(userService.signup(request, context.companyId()));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(onboardingOwnerRegistrationService.register(request, onboardingToken));
     }
 
     @PostMapping("/login")
