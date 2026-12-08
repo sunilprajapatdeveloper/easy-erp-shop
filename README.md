@@ -21,217 +21,100 @@ Some modules, workflows, APIs, integrations, and user interfaces are still being
 
 Easy ERP Shop is designed for retail stores, wholesalers, distributors, and multi-branch businesses that require inventory management, sales processing, purchasing workflows, warehouse operations, customer management, accounting integrations, and advanced reporting from a single platform.
 
-The platform focuses on scalability, maintainability, performance, and extensibility through a modern microservice-ready architecture powered by Spring Boot, PostgreSQL, Redis, Apache Kafka, and Vue.js.
+The platform focuses on correctness, maintainability, performance, and extensibility through a modular monolith built with Spring Boot, PostgreSQL, Redis, Apache Kafka, and Vue.js, designed so modules can be separated later if scale requires it.
+
+---
+
+## Project Status
+
+> Status verified on 2026-12-08 at commit `15755a8` (Phase 00 recovery audit). Details: [docs/08-governance/CURRENT_STATE.md](docs/08-governance/CURRENT_STATE.md).
+
+* **Not production-ready.** No deployment exists. A fresh database built from Flyway migrations cannot yet start the application in `validate` mode because 14 JPA entity tables have no migration (next planned task).
+* Completed engineering milestones: multi-tenant security hardening (historical Phase 1) and durable onboarding with plan selection and Razorpay payment verification (historical Phase 2, slices 1–3).
+* Backend: 67 automated tests pass (including PostgreSQL Testcontainers tests). Frontend: production build passes; no frontend tests yet; lint reports 44 errors.
+* Development is organized in phases; see [docs/07-planning/PHASES.md](docs/07-planning/PHASES.md).
 
 ---
 
 ## Features
 
-### Multi-Tenant Architecture
+Status legend: ✅ implemented and covered by automated tests · 🟡 implemented or partial, not yet verified end-to-end · 🧩 UI or code scaffold only · 📋 planned.
 
-* Support multiple businesses from a single deployment
-* Tenant isolation and secure data segregation
-* Scalable architecture for SaaS deployments
-
-### Product & Inventory Management
-
-* Product management
-* Categories, brands, units, and currencies
-* Batch and serial number tracking
-* Stock adjustments
-* Inventory valuation
-* Barcode generation and scanning
-* Low stock alerts
-
-### Warehouse Management
-
-* Multiple warehouses
-* Warehouse-to-warehouse transfers
-* Stock movement history
-* Inventory reconciliation
-
-### Sales Management
-
-* POS billing system
-* Quotations
-* Sales orders
-* Sales returns
-* Invoice generation
-* Customer-specific pricing
-* Discount management
-* Tax management
-
-### Purchase Management
-
-* Suppliers management
-* Purchase orders
-* Purchase returns
-* Goods receiving
-* Cost tracking
-
-### Customer & Supplier Management
-
-* Customer profiles
-* Supplier profiles
-* Customer groups
-* Credit limits
-* Transaction history
-
-### User & Permission Management
-
-* Role-based access control (RBAC)
-* Granular permissions
-* User management
-* Secure authentication using JWT
-
-### Promotion Engine
-
-* Coupons
-* Automatic promotions
-* Buy X Get Y offers
-* Customer group promotions
-* Discount stacking rules
-
-### Payments
-
-* Cash payments
-* Card payments
-* UPI payments
-* Razorpay integration
-* Multi-payment support
-* Payment tracking
-
-### Reporting & Analytics
-
-* Sales reports
-* Purchase reports
-* Product reports
-* Customer reports
-* Supplier reports
-* Inventory reports
-* Profit & loss analysis
-* Dashboard statistics
-
-### Import & Export System
-
-* Excel import
-* CSV import
-* PDF export
-* Large dataset processing using Spring Batch
-
-### Notification System
-
-* Email notifications
-* Verification emails
-* Order notifications
-* Stock alerts
-
-### AI Integration
-
-* OpenAI support
-* DeepSeek support
-* Claude support
-* Ollama support
-* AI-powered business insights
-* Inventory forecasting
-* Product search assistance
-
-### File Storage
-
-* Local storage
-* AWS S3
-* Azure Blob Storage
-* Google Cloud Storage
+| Area | Status | Notes |
+|---|---|---|
+| Multi-tenant isolation, server-side permissions, warehouse access control | ✅ | Fail-closed API authorization; tenant derived from authenticated user |
+| Self-service onboarding: email OTP verification, company + owner registration, plan selection, onboarding payment (Razorpay, webhook-verified) | ✅ | Tenant bootstrap and subscription activation 📋 |
+| Users, roles and granular permissions | 🟡 | Role templates and platform-admin role 📋 |
+| Products, categories, brands, units, per-warehouse prices and taxes | 🟡 | Variants 📋; batch/serial entities exist 🟡 |
+| Barcode generation and mobile barcode scanner (WebSocket) | 🟡 | |
+| Warehouses, stock adjustments, warehouse transfers | 🟡 | Transfer UI routes disabled; stock movement ledger and valuation 📋 |
+| POS billing and sales | 🟡 | Idempotent checkout, split tenders and receipts 📋 |
+| Quotations, sales returns, purchases, purchase returns | 🟡 | Goods receiving 📋 |
+| Discounts and promotion engine (coupons, automatic promotions) | 🟡 | Requires missing database migrations before use |
+| Payments | 🟡 | Onboarding payments ✅; generic ERP payment methods partly simulated |
+| Customers, suppliers, expenses | 🟡 | Customer groups/credit limits 📋 |
+| Multi-currency and exchange rates | 🟡 | |
+| Import/export (Excel, CSV, PDF with Spring Batch) | 🟡 | Requires missing database migrations before use |
+| Email verification | 🟡 | |
+| File storage: local, AWS S3, Azure Blob, Google Cloud Storage | 🟡 | Some provider operations not implemented |
+| Dashboard and reports | 🧩 | Report services are placeholders; dashboard data not wired |
+| Accounting (journals, invoices, credit notes) | 📋 | |
+| Online storefront, cart and checkout | 🧩 | UI pages without backend integration |
+| Multi-vendor marketplace | 📋 | |
+| AI provider integration (OpenAI, DeepSeek, Claude, Ollama) | 🧩 | Requires missing database migrations; opt-in policy 📋 |
 
 ---
 
 # Technology Stack
 
+Verified versions and upgrade notes: [docs/05-engineering/TECH_STACK.md](docs/05-engineering/TECH_STACK.md).
+
 ## Backend
 
-* Java 21
-* Spring Boot 3.4
-* Spring Security
-* Spring Data JPA
-* Spring Validation
-* Spring Batch
-* Spring Retry
-* Spring WebSocket
-* Spring WebFlux
-* JWT Authentication
+* Java 21 (Gradle toolchain), Gradle 8.12.1
+* Spring Boot 3.4.3 (Spring Security 6.4, Spring Data JPA / Hibernate 6.6, Validation, Batch, Retry, WebSocket, WebFlux client)
+* Flyway 10 migrations (V1–V6)
+* JWT (jjwt 0.11.5)
+* SpringDoc OpenAPI 2.6
 
 ## Frontend
 
-* Vue 3
-* TypeScript
-* Pinia
-* Vite
-* Bootstrap
+* Vue 3.5, TypeScript 4.5
+* Vue CLI 5 (webpack 5)
+* Pinia, Vue Router, Axios
+* Bootstrap 5.3, BootstrapVueNext, SCSS
+* ApexCharts, Remix Icon
 
-## Database
+## Data, caching and messaging
 
 * PostgreSQL 15
-
-## Caching
-
-* Redis 7
-* Caffeine Cache
-
-## Messaging
-
-* Apache Kafka
-
-## Storage
-
-* Local File Storage
-* AWS S3
-* Azure Blob Storage
-* Google Cloud Storage
+* Redis 7, Caffeine
+* Apache Kafka (Confluent 7.6 images, with ZooKeeper)
 
 ## DevOps
 
-* Docker
-* Docker Compose
-* GitHub Actions
+* Docker, Docker Compose, nginx
+* CI/CD: not set up yet (planned)
 
 ## Monitoring
 
 * Spring Boot Actuator
-* OpenTelemetry
+* OpenTelemetry API/SDK dependencies (exporter not configured)
 
 ---
 
 # Architecture
 
+A modular-monolith-in-progress: one Spring Boot application and one PostgreSQL database serve a Vue single-page application through nginx. Redis provides caching; Kafka carries asynchronous jobs (verification email, import/export); a transactional outbox publishes onboarding payment events reliably.
+
 ```text
-Frontend (Vue.js)
-        |
-        v
-Spring Boot API
-        |
-        +--------------------+
-        |                    |
-        v                    v
- PostgreSQL             Redis Cache
-        |
-        v
- Apache Kafka
-        |
-        +--------------------+
-        |                    |
-        v                    v
- Email Service      Import/Export Jobs
-
-        |
-        v
- Storage Providers
- (Local / S3 / Azure / GCS)
-
-        |
-        v
- AI Providers
-(OpenAI / DeepSeek / Claude / Ollama)
+Vue 3 SPA  ──►  nginx  ──►  Spring Boot API  ──►  PostgreSQL 15
+                               │   │   └──►  Redis (cache)
+                               │   └──────►  Kafka (jobs, outbox events)
+                               └──────────►  Razorpay · SMTP · S3/Azure/GCS · AI providers (optional)
 ```
+
+Current and target architecture: [docs/02-architecture/ARCHITECTURE.md](docs/02-architecture/ARCHITECTURE.md).
 
 ---
 
@@ -239,251 +122,168 @@ Spring Boot API
 
 ```text
 easy-erp-shop/
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   └── Dockerfile
-│
-├── backend/
-│   ├── src/
-│   │   ├── main/
-│   │   └── test/
-│   ├── build.gradle.kts
-│   └── Dockerfile
-│
-├── docker-compose.yml
+├── frontend/                 Vue 3 SPA (src/, public/, Dockerfile, nginx.conf)
+├── backend/                  Spring Boot (src/main, src/test, build.gradle.kts, Dockerfile)
+├── docs/                     Product, architecture, design, security, engineering,
+│                             quality, planning and governance documentation
+├── scripts/                  Operational scripts (backup)
+├── init-db/                  PostgreSQL init script
 ├── docker-compose.example.yml
 ├── .env.example
-├── README.md
-└── LICENSE
+├── AGENTS.md, CLAUDE.md      Instructions for AI coding agents
+└── README.md
 ```
+
+A `LICENSE` file is not present yet; see the License section below.
 
 ---
 
 # Prerequisites
 
-Before running the application ensure you have:
-
-* Java 21+
-* Node.js 18+
-* PostgreSQL 15+
-* Redis 7+
-* Apache Kafka
-* Docker
-* Docker Compose
+* JDK 21 (Gradle toolchain)
+* Node.js — the Docker build uses Node 18; a supported LTS version will be pinned in the engineering foundation phase
+* Docker and Docker Compose (also required to run the PostgreSQL integration tests)
+* For running outside Docker: PostgreSQL 15+, Redis 7+, Apache Kafka
 
 ---
 
 # Environment Configuration
 
-Create a copy of the example file:
+Copy the example files and fill in your own values (never commit them):
 
 ```bash
 cp .env.example .env
+cp docker-compose.example.yml docker-compose.yml
 ```
 
-Configure the required values:
+Backend example configurations live in `backend/src/main/resources/*.example` (copy to the same name without `.example`). Required values include database credentials and `JWT_SECRET`; AI, Razorpay and SMTP values are optional.
 
-```env
-DB_NAME=easyerpshop
-DB_USER=postgres
-DB_PASSWORD=your_password
-
-JWT_SECRET=replace_with_secure_secret
-
-OPENAI_API_KEY=
-DEEPSEEK_API_KEY=
-ANTHROPIC_API_KEY=
-```
+Known limitation: the frontend API base URL is currently set in `frontend/src/services/api.ts` (`http://localhost:9091/api/v1`); `VUE_APP_API_URL` is not yet applied.
 
 ---
 
 # Running with Docker
 
-## Start Services
-
 ```bash
 docker compose up -d
-```
-
-## Stop Services
-
-```bash
+docker compose logs -f
 docker compose down
 ```
 
-## View Logs
-
-```bash
-docker compose logs -f
-```
+Known limitation: with the template's production settings (Flyway enabled, `ddl-auto=validate`) the backend currently fails to start on a new database until the missing migrations are added. The template also starts Ollama by default.
 
 ---
 
 # Backend Development
 
-Navigate to backend:
-
 ```bash
 cd backend
-```
-
-Run application:
-
-```bash
-./gradlew bootRun
-```
-
-Build:
-
-```bash
-./gradlew clean build
-```
-
-Run tests:
-
-```bash
-./gradlew test
+./gradlew bootRun          # run (Windows: gradlew.bat bootRun)
+./gradlew clean build      # build
+./gradlew clean test       # tests — Docker must be running for Testcontainers
 ```
 
 ---
 
 # Frontend Development
 
-Navigate to frontend:
-
 ```bash
 cd frontend
-```
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Run development server:
-
-```bash
-npm run dev
-```
-
-Build production assets:
-
-```bash
-npm run build
+npm ci                                  # install from lockfile
+npm run serve                           # development server
+npm run build                           # production build
+npx vue-cli-service lint --no-fix       # lint without modifying files
 ```
 
 ---
 
 # API Documentation
 
-Swagger UI:
+When the backend is running:
 
 ```text
 http://localhost:9090/swagger-ui.html
-```
-
-OpenAPI Docs:
-
-```text
 http://localhost:9090/v3/api-docs
 ```
+
+Endpoint inventory: [docs/02-architecture/BACKEND_SCHEMA.md](docs/02-architecture/BACKEND_SCHEMA.md).
 
 ---
 
 # Storage Providers
 
-Easy ERP supports multiple storage providers:
-
-* Local Storage
-* AWS S3
-* Azure Blob Storage
-* Google Cloud Storage
-
-Configure the provider using:
-
-```env
-STORAGE_ACTIVE=LOCAL
-```
-
-Possible values:
-
-```env
-LOCAL
-AWS_S3
-AZURE
-GCS
-```
+Configured with `STORAGE_ACTIVE` (`LOCAL`, `AWS_S3`, `AZURE`, `GCS`). Local storage is the default; cloud providers have some unimplemented operations.
 
 ---
 
 # AI Providers
 
-Supported AI providers:
-
-* OpenAI
-* DeepSeek
-* Claude
-* Ollama
-
-Example configuration:
-
-```env
-OPENAI_API_KEY=your_key
-DEEPSEEK_API_KEY=your_key
-ANTHROPIC_API_KEY=your_key
-```
+OpenAI, DeepSeek, Claude and Ollama adapters exist (`OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY`). AI features are not yet usable on a migrated database and are planned as an opt-in capability.
 
 ---
 
 # Security
 
-Security features include:
+Implemented:
 
-* JWT Authentication
-* Password Encryption
-* Role-Based Access Control
-* Permission-Based Authorization
-* Email Verification
-* Rate Limiting
-* Secure Secret Management
+* JWT authentication and BCrypt password hashing
+* Tenant isolation derived from the authenticated user; fail-closed, permission-based API authorization; warehouse-level access control
+* Hashed email OTP verification with attempt limits and signed onboarding context
+* Verified Razorpay webhooks with replay protection; webhook and verification rate limiting
+
+Planned: login throttling, token refresh/revocation, security headers/CSP, audit log. Security posture and open findings: [docs/04-security/SECURITY.md](docs/04-security/SECURITY.md).
 
 ---
 
 # Docker Services
 
-The default Docker deployment includes:
-
-* PostgreSQL
-* Redis
-* Zookeeper
-* Kafka
-* Backend API
-* Frontend Application
-* Ollama AI Service
+The compose template defines: PostgreSQL, Redis, ZooKeeper, Kafka, Backend API, Frontend (nginx) and Ollama.
 
 ---
 
 # Repository Configuration
 
-The repository includes:
+The repository includes example configuration only:
 
 ```text
 .env.example
 docker-compose.example.yml
-
-application.properties.example
-application-local.properties.example
-application-production.properties.example
-
-application-dev.yml.example
-application-prod.yml.example
-application-storage.yml.example
+backend/src/main/resources/application.properties.example
+backend/src/main/resources/application-local.properties.example
+backend/src/main/resources/application-production.properties.example
+backend/src/main/resources/application-dev.yml.example
+backend/src/main/resources/application-prod.yml.example
+backend/src/main/resources/application-storage.yml.example
 ```
 
 Sensitive values are intentionally excluded from version control.
+
+---
+
+# Documentation
+
+| Area | Documents |
+|---|---|
+| Start here | [AGENTS.md](AGENTS.md) · [Current state](docs/08-governance/CURRENT_STATE.md) · [Next task](docs/08-governance/NEXT_TASK.md) |
+| Product | [Vision](docs/01-product/VISION.md) · [PRD](docs/01-product/PRD.md) · [Business model](docs/01-product/BUSINESS_MODEL.md) · [Glossary](docs/01-product/GLOSSARY.md) · [Requirements](docs/01-product/REQUIREMENTS_CATALOG.md) |
+| Architecture | [Architecture](docs/02-architecture/ARCHITECTURE.md) · [System context](docs/02-architecture/SYSTEM_CONTEXT.md) · [TRD](docs/02-architecture/TRD.md) · [Domain model](docs/02-architecture/DOMAIN_MODEL.md) · [Data model](docs/02-architecture/DATA_MODEL.md) · [Backend schema](docs/02-architecture/BACKEND_SCHEMA.md) · [Deployment](docs/02-architecture/DEPLOYMENT_ARCHITECTURE.md) |
+| Design | [Design](docs/03-design/DESIGN.md) · [Design system](docs/03-design/DESIGN_SYSTEM.md) · [Tokens](docs/03-design/DESIGN_TOKENS.md) · [Colors](docs/03-design/COLOR_SYSTEM.md) |
+| Security | [Security](docs/04-security/SECURITY.md) · [Privacy operations](docs/04-security/PRIVACY_OPERATIONS.md) · [RBAC/ABAC](docs/04-security/RBAC_ABAC.md) |
+| Engineering | [Rules](docs/05-engineering/RULES.md) · [Memory](docs/05-engineering/MEMORY.md) · [Repository architecture](docs/05-engineering/REPOSITORY_ARCHITECTURE.md) · [Tech stack](docs/05-engineering/TECH_STACK.md) · [Dependency policy](docs/05-engineering/DEPENDENCY_POLICY.md) |
+| Quality | [Testing](docs/06-quality/TESTING.md) · [CI/CD](docs/06-quality/CI_CD.md) · [Definition of done](docs/06-quality/DEFINITION_OF_DONE.md) |
+| Planning & governance | [Phases](docs/07-planning/PHASES.md) · [Roadmap](docs/07-planning/MASTER_ROADMAP.md) · [Phase 01 plan](docs/07-planning/phases/PHASE-01-ENGINEERING-FOUNDATION.md) · [Implementation gates](docs/08-governance/IMPLEMENTATION_GATES.md) · [Decision log](docs/08-governance/DECISION_LOG.md) |
+| Historical reports | [Production readiness analysis](docs/production-readiness-analysis.md) · [Phase 1 security audit](docs/phase-1-security-audit.md) · [Phase 2 onboarding analysis](docs/phase-2-onboarding-architecture-analysis.md) · Phase 2 slice reports [1](docs/phase-2-slice-1-completion-report.md), [2](docs/phase-2-slice-2-completion-report.md), [3](docs/phase-2-slice-3-completion-report.md), [payment analysis](docs/phase-2-slice-3-payment-architecture-analysis.md) |
+
+---
+
+# Known Limitations
+
+* Application cannot start in `validate` mode on a fresh migrated database (missing migrations for discounts, promotions, import/export, AI and user-profile tables).
+* No stock movement ledger or accounting ledger; concurrent stock updates are not yet protected.
+* Dashboard, reports, shipments and storefront are scaffolds; several UI routes are disabled.
+* No CI pipeline, no frontend tests, frontend lint errors outstanding.
+* Frontend API URL and backend CORS origins are hard-coded.
+* The bundled backup script references outdated container names and has no restore procedure.
 
 ---
 
