@@ -159,7 +159,7 @@ public class Product extends BaseEntity {
     @Builder.Default
     private Boolean isDeleted = false;
 
-    @Column(name = "search_vector", insertable = false, updatable = false)
+    @Column(name = "search_vector", columnDefinition = "tsvector", insertable = false, updatable = false)
     private String searchVector;
 
     /** Hook for defaulting enums and flags */
